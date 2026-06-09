@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mutual Fund AI Analyser</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a5f, #0f2744);
+      padding: 20px 30px;
+      border-bottom: 2px solid #2563eb;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    header .logo { font-size: 2rem; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #60a5fa; }
+    header p { font-size: 0.85rem; color: #94a3b8; margin-top: 2px; }
+
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 15px 30px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+
+    .quick-prompts span {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      align-self: center;
+      margin-right: 5px;
+    }
+
+    .prompt-btn {
+      background: #1e3a5f;
+      border: 1px solid #2563eb;
+      color: #93c5fd;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+    }
+
+    .prompt-btn:hover { background: #2563eb; color: white; }
+
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .message { display: flex; gap: 12px; align-items: flex-start; animation: fadeIn 0.3s ease; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+
+    .user .avatar { background: #2563eb; }
+    .assistant .avatar { background: #065f46; }
+
+    .bubble {
+      max-width: 75%;
+      padding: 14px 18px;
+      border-radius: 12px;
+      line-height: 1.7;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+    }
+
+    .user .bubble { background: #1e40af; border-radius: 12px 2px 12px 12px; color: #dbeafe; }
+    .assistant .bubble { background: #1e293b; border: 1px solid #334155; border-radius: 2px 12px 12px 12px; }
+
+    .welcome-card {
+      background: linear-gradient(135deg, #1e3a5f22, #1e293b);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .welcome-card h2 { color: #60a5fa; margin-bottom: 10px; font-size: 1.2rem; }
+    .welcome-card p { color: #94a3b8; font-size: 0.88rem; line-height: 1.6; }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .feature {
+      background: #0f172a;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+
+    .feature .icon { font-size: 1.5rem; margin-bottom: 6px; }
+    .feature strong { color: #60a5fa; display: block; margin-bottom: 4px; }
+
+    .input-area {
+      background: #1e293b;
+      border-top: 1px solid #334155;
+      padding: 16px 30px;
+    }
+
+    .input-row { display: flex; gap: 10px; max-width: 900px; margin: 0 auto; }
+
+    textarea {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.92rem;
+      resize: none;
+      font-family: inherit;
+      line-height: 1.5;
+      max-height: 150px;
+      transition: border 0.2s;
+    }
+
+    textarea:focus { outline: none; border-color: #2563eb; }
+    textarea::placeholder { color: #475569; }
+
+    .send-btn {
+      background: #2563eb;
+      border: none; color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1.2rem;
+      transition: background 0.2s;
+      align-self: flex-end;
+    }
+
+    .send-btn:hover { background: #1d4ed8; }
+    .send-btn:disabled { background: #334155; cursor: not-allowed; }
+
+    .clear-btn {
+      background: transparent;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      align-self: flex-end;
+      transition: all 0.2s;
+    }
+
+    .clear-btn:hover { border-color: #ef4444; color: #ef4444; }
+
+    .typing {
+      display: flex; gap: 6px;
+      padding: 14px 18px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 2px 12px 12px 12px;
+      width: fit-content;
+    }
+
+    .typing span {
+      width: 8px; height: 8px;
+      background: #60a5fa;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-8px); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📊</div>
+  <div>
+    <h1>Mutual Fund AI Analyser</h1>
+    <p>Powered by Llama 3 (Groq) — Free, Fast & Intelligent</p>
+  </div>
+  <a href="/charts" style="margin-left:auto; background:#2563eb; color:white; padding:10px 20px; border-radius:8px; text-decoration:none; font-size:0.9rem; font-weight:600;">📊 View Charts</a>
+</header>
+
+<div class="quick-prompts">
+  <span>Quick:</span>
+  <button class="prompt-btn" onclick="quickPrompt('Analyse Mirae Asset Large Cap Fund for a 5-year investment horizon')">📈 Analyse a Fund</button>
+  <button class="prompt-btn" onclick="quickPrompt('Compare SBI Bluechip Fund vs HDFC Top 100 Fund — which is better for moderate risk investors?')">⚖️ Compare Funds</button>
+  <button class="prompt-btn" onclick="quickPrompt('I am 28 years old, can invest ₹10,000 per month via SIP, moderate risk appetite. Recommend top 3 mutual funds for wealth creation.')">🎯 Get Recommendation</button>
+  <button class="prompt-btn" onclick="quickPrompt('What is the outlook for large-cap equity mutual funds in India for the next 2 years?')">🔮 Forecast</button>
+  <button class="prompt-btn" onclick="quickPrompt('Explain Sharpe Ratio, Alpha, and Beta in mutual funds in simple terms')">📚 Learn Concepts</button>
+</div>
+
+<div class="chat-container" id="chatContainer">
+  <div class="welcome-card">
+    <h2>👋 Welcome to your AI Mutual Fund Analyser</h2>
+    <p>Ask me anything about mutual funds — analysis, comparisons, recommendations, and market outlooks. Completely free, powered by Llama 3 AI.</p>
+    <div class="features">
+      <div class="feature"><div class="icon">📊</div><strong>Analyse</strong>Performance, ratios, risk metrics</div>
+      <div class="feature"><div class="icon">⚖️</div><strong>Compare</strong>Side-by-side fund comparison</div>
+      <div class="feature"><div class="icon">🎯</div><strong>Recommend</strong>Based on your goals & risk</div>
+      <div class="feature"><div class="icon">🔮</div><strong>Forecast</strong>Market outlook & trends</div>
+    </div>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-row">
+    <textarea id="userInput" rows="2" placeholder="e.g. 'Analyse Axis Bluechip Fund' or 'Best ELSS funds for tax saving under 80C'" onkeydown="handleKey(event)"></textarea>
+    <button class="clear-btn" onclick="clearChat()">🗑 Clear</button>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+  </div>
+</div>
+
+<script>
+  let conversationHistory = [];
+
+  function quickPrompt(text) {
+    document.getElementById('userInput').value = text;
+    sendMessage();
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function addMessage(role, content) {
+    const container = document.getElementById('chatContainer');
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    const avatar = role === 'user' ? '👤' : '🤖';
+    div.innerHTML = `<div class="avatar">${avatar}</div><div class="bubble">${content}</div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function showTyping() {
+    const container = document.getElementById('chatContainer');
+    const div = document.createElement('div');
+    div.className = 'message assistant';
+    div.id = 'typingIndicator';
+    div.innerHTML = `<div class="avatar">🤖</div><div class="typing"><span></span><span></span><span></span></div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById('typingIndicator');
+    if (el) el.remove();
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById('userInput');
+    const message = input.value.trim();
+    if (!message) return;
+
+    const sendBtn = document.getElementById('sendBtn');
+    sendBtn.disabled = true;
+    input.value = '';
+
+    addMessage('user', message);
+    showTyping();
+
+    try {
+      const res = await fetch('/analyse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, history: conversationHistory })
+      });
+
+      const data = await res.json();
+      removeTyping();
+
+      if (data.error) {
+        addMessage('assistant', '❌ Error: ' + data.error);
+      } else {
+        conversationHistory = data.history;
+        addMessage('assistant', data.response);
+      }
+    } catch (err) {
+      removeTyping();
+      addMessage('assistant', '❌ Connection error. Make sure app.py is running in the terminal.');
+    }
+
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  function clearChat() {
+    conversationHistory = [];
+    document.getElementById('chatContainer').innerHTML = `
+      <div class="welcome-card">
+        <h2>👋 Chat cleared! Start a new analysis</h2>
+        <p>Use the quick buttons above or type your question below.</p>
+      </div>`;
+  }
+</script>
+</body>
+</html>

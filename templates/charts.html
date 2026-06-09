@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fund Charts — Mutual Fund AI Analyser</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/luxon/3.4.4/luxon.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-adapter-luxon/1.3.1/chartjs-adapter-luxon.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+    header {
+      background: linear-gradient(135deg, #1e3a5f, #0f2744);
+      padding: 20px 30px;
+      border-bottom: 2px solid #2563eb;
+      display: flex; align-items: center; gap: 15px;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #60a5fa; }
+    header p { font-size: 0.85rem; color: #94a3b8; margin-top: 2px; }
+    .back-btn {
+      margin-left: auto; background: transparent; border: 1px solid #2563eb;
+      color: #60a5fa; padding: 10px 20px; border-radius: 8px;
+      text-decoration: none; font-size: 0.9rem;
+    }
+    .back-btn:hover { background: #2563eb; color: white; }
+
+    .page { max-width: 1100px; margin: 0 auto; padding: 30px 20px; }
+
+    .section-title {
+      font-size: 1.15rem; font-weight: 700; color: #60a5fa;
+      margin-bottom: 16px; display: flex; align-items: center; gap: 10px;
+    }
+
+    .card {
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; padding: 24px; margin-bottom: 30px;
+    }
+
+    .search-row {
+      display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;
+    }
+
+    input[type="text"] {
+      flex: 1; min-width: 220px;
+      background: #0f172a; border: 1px solid #334155;
+      color: #e2e8f0; border-radius: 8px;
+      padding: 10px 14px; font-size: 0.9rem; font-family: inherit;
+    }
+    input:focus { outline: none; border-color: #2563eb; }
+
+    .suggestions {
+      position: relative;
+    }
+    .suggestions-list {
+      position: absolute; top: 100%; left: 0; right: 0;
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 8px; z-index: 100; max-height: 200px; overflow-y: auto;
+    }
+    .suggestions-list div {
+      padding: 10px 14px; cursor: pointer; font-size: 0.85rem; color: #cbd5e1;
+    }
+    .suggestions-list div:hover { background: #0f172a; color: #60a5fa; }
+
+    .btn {
+      background: #2563eb; border: none; color: white;
+      padding: 10px 20px; border-radius: 8px; cursor: pointer;
+      font-size: 0.9rem; transition: background 0.2s;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { background: #334155; cursor: not-allowed; }
+    .btn-secondary {
+      background: transparent; border: 1px solid #334155;
+      color: #94a3b8; padding: 10px 20px; border-radius: 8px;
+      cursor: pointer; font-size: 0.9rem;
+    }
+    .btn-secondary:hover { border-color: #2563eb; color: #60a5fa; }
+
+    .fund-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .fund-tag {
+      background: #1e3a5f; border: 1px solid #2563eb;
+      color: #93c5fd; padding: 5px 12px; border-radius: 20px;
+      font-size: 0.8rem; display: flex; align-items: center; gap: 6px;
+    }
+    .fund-tag .remove {
+      cursor: pointer; color: #ef4444; font-weight: bold;
+    }
+
+    .chart-wrap { position: relative; height: 320px; }
+
+    .stats-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-top: 16px;
+    }
+    .stat-card {
+      background: #0f172a; border: 1px solid #1e3a5f;
+      border-radius: 10px; padding: 14px; text-align: center;
+    }
+    .stat-card .label { font-size: 0.78rem; color: #64748b; margin-bottom: 4px; }
+    .stat-card .value { font-size: 1.2rem; font-weight: 700; color: #60a5fa; }
+    .stat-card .value.positive { color: #22c55e; }
+    .stat-card .value.negative { color: #ef4444; }
+
+    .loading {
+      text-align: center; padding: 40px;
+      color: #64748b; font-size: 0.9rem;
+    }
+    .spinner {
+      display: inline-block; width: 24px; height: 24px;
+      border: 3px solid #334155; border-top-color: #2563eb;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+      margin-right: 10px; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .period-btns { display: flex; gap: 6px; margin-bottom: 16px; }
+    .period-btn {
+      background: #0f172a; border: 1px solid #334155;
+      color: #94a3b8; padding: 5px 14px; border-radius: 6px;
+      cursor: pointer; font-size: 0.8rem; transition: all 0.2s;
+    }
+    .period-btn.active { background: #2563eb; border-color: #2563eb; color: white; }
+
+    .allocation-row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 20px; align-items: center;
+    }
+    @media (max-width: 600px) { .allocation-row { grid-template-columns: 1fr; } }
+
+    .alloc-inputs { display: flex; flex-direction: column; gap: 10px; }
+    .alloc-input-row { display: flex; gap: 10px; align-items: center; }
+    .alloc-input-row input[type="text"] { flex: 2; }
+    .alloc-input-row input[type="number"] {
+      flex: 1; min-width: 80px;
+      background: #0f172a; border: 1px solid #334155;
+      color: #e2e8f0; border-radius: 8px;
+      padding: 10px 12px; font-size: 0.9rem;
+    }
+    .alloc-input-row .remove-row {
+      background: transparent; border: 1px solid #334155;
+      color: #ef4444; padding: 8px 12px; border-radius: 6px;
+      cursor: pointer; font-size: 0.85rem;
+    }
+
+    .pie-wrap { position: relative; height: 280px; max-width: 280px; margin: 0 auto; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:2rem">📊</div>
+  <div>
+    <h1>Fund Performance Charts</h1>
+    <p>Real live data from AMFI via MFapi.in — Updated daily</p>
+  </div>
+  <a href="/" class="back-btn">💬 Back to Chat</a>
+</header>
+
+<div class="page">
+
+  <!-- ① LINE CHART: Fund Performance Over Time -->
+  <div class="card">
+    <div class="section-title">📈 Fund Performance Over Time</div>
+
+    <div class="search-row">
+      <div class="suggestions" style="flex:1; min-width:220px;">
+        <input type="text" id="lineSearch" placeholder="Search fund name e.g. Mirae, HDFC, SBI..." autocomplete="off" oninput="searchFunds('lineSearch','lineSuggestions')"/>
+        <div class="suggestions-list" id="lineSuggestions" style="display:none"></div>
+      </div>
+      <button class="btn" onclick="addFundToLine()">+ Add Fund</button>
+      <button class="btn-secondary" onclick="loadDefaultLineFunds()">Load Popular Funds</button>
+    </div>
+
+    <div class="fund-tags" id="lineFundTags"></div>
+
+    <div class="period-btns">
+      <button class="period-btn active" onclick="setLinePeriod(30, this)">1M</button>
+      <button class="period-btn" onclick="setLinePeriod(90, this)">3M</button>
+      <button class="period-btn" onclick="setLinePeriod(180, this)">6M</button>
+      <button class="period-btn" onclick="setLinePeriod(365, this)">1Y</button>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="loading" id="lineLoading" style="display:none"><span class="spinner"></span>Fetching live NAV data...</div>
+      <canvas id="lineChart"></canvas>
+    </div>
+  </div>
+
+  <!-- ② BAR CHART: Compare Multiple Funds -->
+  <div class="card">
+    <div class="section-title">⚖️ Compare Funds — 1 Year Returns & Risk</div>
+    <div class="loading" id="compareLoading"><span class="spinner"></span>Loading comparison data from AMFI...</div>
+    <div id="compareContent" style="display:none">
+      <div class="chart-wrap">
+        <canvas id="barChart"></canvas>
+      </div>
+      <div class="stats-row" id="compareStats"></div>
+    </div>
+  </div>
+
+  <!-- ③ SCATTER PLOT: Risk vs Return -->
+  <div class="card">
+    <div class="section-title">🎯 Risk vs Return Analysis</div>
+    <div class="loading" id="scatterLoading"><span class="spinner"></span>Calculating risk-return metrics...</div>
+    <div id="scatterContent" style="display:none">
+      <div class="chart-wrap">
+        <canvas id="scatterChart"></canvas>
+      </div>
+      <p style="font-size:0.8rem; color:#64748b; margin-top:10px;">
+        💡 Ideal funds are in the <strong style="color:#22c55e">top-left</strong> — high return, low risk. Bottom-right means high risk, low return.
+      </p>
+    </div>
+  </div>
+
+  <!-- ④ PIE CHART: Portfolio Allocation -->
+  <div class="card">
+    <div class="section-title">🥧 My Portfolio Allocation</div>
+    <div class="allocation-row">
+      <div>
+        <div class="alloc-inputs" id="allocInputs">
+          <div class="alloc-input-row">
+            <input type="text" placeholder="Fund name e.g. Large Cap" value="Large Cap"/>
+            <input type="number" placeholder="%" value="40" min="0" max="100"/>
+            <button class="remove-row" onclick="removeAllocRow(this)">✕</button>
+          </div>
+          <div class="alloc-input-row">
+            <input type="text" placeholder="Fund name" value="Mid Cap"/>
+            <input type="number" placeholder="%" value="25" min="0" max="100"/>
+            <button class="remove-row" onclick="removeAllocRow(this)">✕</button>
+          </div>
+          <div class="alloc-input-row">
+            <input type="text" placeholder="Fund name" value="Small Cap"/>
+            <input type="number" placeholder="%" value="20" min="0" max="100"/>
+            <button class="remove-row" onclick="removeAllocRow(this)">✕</button>
+          </div>
+          <div class="alloc-input-row">
+            <input type="text" placeholder="Fund name" value="Debt Fund"/>
+            <input type="number" placeholder="%" value="15" min="0" max="100"/>
+            <button class="remove-row" onclick="removeAllocRow(this)">✕</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button class="btn-secondary" onclick="addAllocRow()">+ Add Fund</button>
+          <button class="btn" onclick="updatePieChart()">Update Chart</button>
+        </div>
+      </div>
+      <div>
+        <div class="pie-wrap"><canvas id="pieChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ─── State ───────────────────────────────────────────
+  let lineChartInstance = null;
+  let barChartInstance = null;
+  let scatterChartInstance = null;
+  let pieChartInstance = null;
+  let lineFunds = [];       // [{name, code, data}]
+  let linePeriodDays = 30;
+  let selectedLineCode = null;
+  let selectedLineName = null;
+  const COLORS = ['#60a5fa','#34d399','#f59e0b','#f87171','#a78bfa','#fb923c','#38bdf8','#4ade80'];
+
+  // ─── Fund Search ─────────────────────────────────────
+  let searchTimeout = null;
+  function searchFunds(inputId, suggestId) {
+    const q = document.getElementById(inputId).value.trim();
+    const box = document.getElementById(suggestId);
+    clearTimeout(searchTimeout);
+    if (q.length < 2) { box.style.display = 'none'; return; }
+    searchTimeout = setTimeout(async () => {
+      try {
+        box.innerHTML = '<div style="color:#64748b; padding:10px;">Searching...</div>';
+        box.style.display = 'block';
+        const res = await fetch(`/api/fund-search?q=${encodeURIComponent(q)}`);
+        const funds = await res.json();
+        box.innerHTML = '';
+        if (!funds || !funds.length) {
+          box.innerHTML = '<div style="color:#64748b; padding:10px;">No funds found. Try a different name.</div>';
+          box.style.display = 'block';
+          return;
+        }
+        funds.forEach(f => {
+          const d = document.createElement('div');
+          d.textContent = f.schemeName;
+          d.onclick = () => {
+            document.getElementById(inputId).value = f.schemeName;
+            selectedLineCode = String(f.schemeCode);
+            selectedLineName = f.schemeName;
+            box.style.display = 'none';
+          };
+          box.appendChild(d);
+        });
+        box.style.display = 'block';
+      } catch(err) {
+        box.innerHTML = '<div style="color:#ef4444; padding:10px;">Search failed. Check internet connection.</div>';
+        box.style.display = 'block';
+      }
+    }, 400);
+  }
+
+  // ─── Line Chart ──────────────────────────────────────
+  async function addFundToLine() {
+    if (!selectedLineCode) { alert('Please search and select a fund from the dropdown first.'); return; }
+    if (lineFunds.find(f => f.code === selectedLineCode)) { alert('Fund already added!'); return; }
+    if (lineFunds.length >= 5) { alert('Maximum 5 funds for comparison.'); return; }
+
+    document.getElementById('lineLoading').style.display = 'block';
+    const res = await fetch(`/api/nav-history/${selectedLineCode}`);
+    const json = await res.json();
+    document.getElementById('lineLoading').style.display = 'none';
+
+    if (json.error) { alert('Could not fetch data: ' + json.error); return; }
+    lineFunds.push({ name: selectedLineName.length > 35 ? selectedLineName.substring(0,35)+'…' : selectedLineName, code: selectedLineCode, data: json.data });
+    selectedLineCode = null; selectedLineName = null;
+    document.getElementById('lineSearch').value = '';
+    renderLineTags();
+    renderLineChart();
+  }
+
+  async function loadDefaultLineFunds() {
+    document.getElementById('lineLoading').style.display = 'block';
+    lineFunds = [];
+    const defaults = [['Mirae Asset Large Cap','118989'],['SBI Bluechip','125354'],['HDFC Top 100','118701']];
+    for (const [name, code] of defaults) {
+      const res = await fetch(`/api/nav-history/${code}`);
+      const json = await res.json();
+      if (!json.error) lineFunds.push({ name, code, data: json.data });
+    }
+    document.getElementById('lineLoading').style.display = 'none';
+    renderLineTags();
+    renderLineChart();
+  }
+
+  function setLinePeriod(days, btn) {
+    linePeriodDays = days;
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderLineChart();
+  }
+
+  function removeFundFromLine(code) {
+    lineFunds = lineFunds.filter(f => f.code !== code);
+    renderLineTags();
+    renderLineChart();
+  }
+
+  function renderLineTags() {
+    const wrap = document.getElementById('lineFundTags');
+    wrap.innerHTML = lineFunds.map(f =>
+      `<div class="fund-tag">${f.name} <span class="remove" onclick="removeFundFromLine('${f.code}')">✕</span></div>`
+    ).join('');
+  }
+
+  function renderLineChart() {
+    const ctx = document.getElementById('lineChart').getContext('2d');
+    if (lineChartInstance) lineChartInstance.destroy();
+    if (!lineFunds.length) return;
+
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - linePeriodDays);
+
+    const datasets = lineFunds.map((fund, i) => {
+      const filtered = fund.data.filter(d => new Date(d.date) >= cutoff);
+
+      if (!filtered.length) return null;
+
+      // Normalize to 100 from the LAST point (oldest) so we go left to right
+      const base = filtered[0]?.nav || 1;
+      const points = filtered.map(d => ({
+        x: d.date,
+        y: +((d.nav / base * 100).toFixed(3))
+      }));
+
+      // Check if fund is too flat (debt funds etc)
+      const allY = points.map(p => p.y);
+      const range = Math.max(...allY) - Math.min(...allY);
+      const isFlat = range < 0.5;
+
+      return {
+        label: fund.name + (isFlat ? ' ⚠️ (very stable/debt fund)' : ''),
+        data: points,
+        borderColor: COLORS[i],
+        backgroundColor: COLORS[i] + '15',
+        borderWidth: isFlat ? 1 : 2.5,
+        borderDash: isFlat ? [6, 3] : [],
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        fill: false,
+        tension: 0.4
+      };
+    }).filter(Boolean);
+
+    // Calculate y-axis min/max with padding
+    const allValues = datasets.flatMap(ds => ds.data.map(p => p.y));
+    const minY = Math.min(...allValues);
+    const maxY = Math.max(...allValues);
+    const padding = Math.max((maxY - minY) * 0.1, 0.5);
+
+    lineChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            labels: {
+              color: '#94a3b8',
+              font: { size: 11 },
+              usePointStyle: true,
+              pointStyle: 'line'
+            }
+          },
+          tooltip: {
+            backgroundColor: '#1e293b',
+            borderColor: '#334155',
+            borderWidth: 1,
+            callbacks: {
+              label: ctx => {
+                const diff = (ctx.parsed.y - 100).toFixed(2);
+                const sign = diff >= 0 ? '+' : '';
+                return ` ${ctx.dataset.label.split(' ⚠️')[0]}: ${ctx.parsed.y} (${sign}${diff}%)`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'time',
+            time: { unit: linePeriodDays <= 30 ? 'day' : linePeriodDays <= 90 ? 'week' : 'month' },
+            ticks: { color: '#64748b', maxTicksLimit: 10 },
+            grid: { color: '#1e293b' }
+          },
+          y: {
+            min: Math.floor(minY - padding),
+            max: Math.ceil(maxY + padding),
+            ticks: {
+              color: '#64748b',
+              callback: v => v.toFixed(1)
+            },
+            grid: { color: '#1e293b' },
+            title: {
+              display: true,
+              text: 'Indexed to 100 (start of period)',
+              color: '#64748b',
+              font: { size: 11 }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // ─── Bar + Scatter ────────────────────────────────────
+  async function loadCompareData() {
+    const res = await fetch('/api/compare-funds');
+    const funds = await res.json();
+    document.getElementById('compareLoading').style.display = 'none';
+    document.getElementById('scatterLoading').style.display = 'none';
+    document.getElementById('compareContent').style.display = 'block';
+    document.getElementById('scatterContent').style.display = 'block';
+    renderBarChart(funds);
+    renderScatterChart(funds);
+    renderCompareStats(funds);
+  }
+
+  function renderBarChart(funds) {
+    const ctx = document.getElementById('barChart').getContext('2d');
+    if (barChartInstance) barChartInstance.destroy();
+    barChartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: funds.map(f => f.name),
+        datasets: [{
+          label: '1-Year Return (%)',
+          data: funds.map(f => f.returns_1y),
+          backgroundColor: funds.map(f => f.returns_1y >= 0 ? '#22c55e80' : '#ef444480'),
+          borderColor: funds.map(f => f.returns_1y >= 0 ? '#22c55e' : '#ef4444'),
+          borderWidth: 2, borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#94a3b8' } },
+          tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(2)}%` } }
+        },
+        scales: {
+          x: { ticks: { color: '#64748b', maxRotation: 30 }, grid: { color: '#1e293b' } },
+          y: { ticks: { color: '#64748b', callback: v => v + '%' }, grid: { color: '#1e293b' } }
+        }
+      }
+    });
+  }
+
+  function renderScatterChart(funds) {
+    const ctx = document.getElementById('scatterChart').getContext('2d');
+    if (scatterChartInstance) scatterChartInstance.destroy();
+    scatterChartInstance = new Chart(ctx, {
+      type: 'scatter',
+      data: {
+        datasets: [{
+          label: 'Funds',
+          data: funds.map(f => ({ x: f.volatility, y: f.returns_1y, name: f.name })),
+          backgroundColor: COLORS.slice(0, funds.length),
+          pointRadius: 10, pointHoverRadius: 13
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => [
+                ` ${ctx.raw.name}`,
+                ` Return: ${ctx.raw.y.toFixed(2)}%`,
+                ` Risk (volatility): ${ctx.raw.x.toFixed(3)}%`
+              ]
+            }
+          }
+        },
+        scales: {
+          x: { title: { display: true, text: 'Risk (Daily Volatility %)', color: '#94a3b8' },
+               ticks: { color: '#64748b' }, grid: { color: '#1e293b' } },
+          y: { title: { display: true, text: '1-Year Return (%)', color: '#94a3b8' },
+               ticks: { color: '#64748b', callback: v => v + '%' }, grid: { color: '#1e293b' } }
+        }
+      }
+    });
+  }
+
+  function renderCompareStats(funds) {
+    const best = funds.reduce((a, b) => a.returns_1y > b.returns_1y ? a : b);
+    const lowest = funds.reduce((a, b) => a.volatility < b.volatility ? a : b);
+    document.getElementById('compareStats').innerHTML = `
+      <div class="stat-card"><div class="label">🏆 Best 1Y Return</div><div class="value positive">${best.name}</div><div class="label">${best.returns_1y}%</div></div>
+      <div class="stat-card"><div class="label">🛡️ Lowest Risk</div><div class="value">${lowest.name}</div><div class="label">Vol: ${lowest.volatility}%</div></div>
+      <div class="stat-card"><div class="label">📊 Funds Analysed</div><div class="value">${funds.length}</div></div>
+      <div class="stat-card"><div class="label">📅 Data Source</div><div class="value" style="font-size:0.85rem">AMFI via MFapi.in</div><div class="label">Updated daily</div></div>
+    `;
+  }
+
+  // ─── Pie Chart ────────────────────────────────────────
+  function addAllocRow() {
+    const row = document.createElement('div');
+    row.className = 'alloc-input-row';
+    row.innerHTML = `
+      <input type="text" placeholder="Fund name"/>
+      <input type="number" placeholder="%" value="10" min="0" max="100"/>
+      <button class="remove-row" onclick="removeAllocRow(this)">✕</button>`;
+    document.getElementById('allocInputs').appendChild(row);
+  }
+
+  function removeAllocRow(btn) {
+    btn.parentElement.remove();
+  }
+
+  function updatePieChart() {
+    const rows = document.querySelectorAll('#allocInputs .alloc-input-row');
+    const labels = [], values = [];
+    rows.forEach(row => {
+      const name = row.querySelectorAll('input')[0].value.trim();
+      const val = parseFloat(row.querySelectorAll('input')[1].value) || 0;
+      if (name && val > 0) { labels.push(name); values.push(val); }
+    });
+    if (!labels.length) { alert('Please add at least one fund with a value.'); return; }
+    renderPieChart(labels, values);
+  }
+
+  function renderPieChart(labels, values) {
+    const ctx = document.getElementById('pieChart').getContext('2d');
+    if (pieChartInstance) pieChartInstance.destroy();
+    pieChartInstance = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: COLORS.slice(0, labels.length),
+          borderColor: '#0f172a', borderWidth: 3
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                return ` ${ctx.label}: ${ctx.raw} (${((ctx.raw/total)*100).toFixed(1)}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // ─── On Load ─────────────────────────────────────────
+  window.onload = () => {
+    loadCompareData();
+    loadDefaultLineFunds();
+    renderPieChart(
+      ['Large Cap', 'Mid Cap', 'Small Cap', 'Debt Fund'],
+      [40, 25, 20, 15]
+    );
+  };
+
+  // Close suggestions on outside click
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.suggestions')) {
+      document.querySelectorAll('.suggestions-list').forEach(el => el.style.display = 'none');
+    }
+  });
+</script>
+</body>
+</html>
+```
+
